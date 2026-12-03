@@ -4,6 +4,7 @@ Requires Python 3 and Playwright with Chromium:  pip install playwright && playw
 Run from the project root:   python tests/browser_tests.py            (tests this folder)
                              python tests/browser_tests.py <folder>   (tests another copy)
 Add  --json results.json  to save per-check results.  Add  --shots <dir>  to save review screenshots.
+Add  --full-collection  to run the rendered contrast audit on all 1,152 generated themes (slow; default is a 96-theme sample).
 The script tests a temporary copy; your files are never modified.
 """
 import shutil, sys, json, tempfile, pathlib
@@ -13,7 +14,8 @@ def opt(name):
     if name in ARGS:
         i=ARGS.index(name); v=ARGS[i+1]; del ARGS[i:i+2]; return v
     return None
-JSON_OUT=opt('--json'); SHOTS=opt('--shots')
+JSON_OUT=opt('--json'); SHOTS=opt('--shots'); FULL='--full-collection' in ARGS
+if FULL: ARGS.remove('--full-collection')
 SRC=str(pathlib.Path(ARGS[0]).resolve()) if ARGS else str(pathlib.Path(__file__).resolve().parent.parent)
 T=tempfile.mkdtemp(prefix='portfolio_test_'); shutil.rmtree(T); shutil.copytree(SRC,T,ignore=shutil.ignore_patterns('docs','tests','.git'))
 RESULTS=[]
@@ -22,7 +24,7 @@ def shot(page,name,**kw):
 fails=[]
 # Requirement tags: (substring of check name, requirement IDs). See docs/SRS.md section 6.
 REQ=[('no console/page errors','NFR-CODE-01'),('no external requests','NFR-PRV-01'),('first visit default','FR-THM-02'),('no duplicate ids','NFR-A11Y-04'),
-('exposes 19 themes','FR-THM-01'),('19 options with names','FR-THM-01'),('each option shows its palette swatches','FR-THM-01'),('current theme indicated','FR-THM-06'),
+('exposes 27 themes','FR-THM-01'),('27 options with names','FR-THM-01'),('each option shows its palette swatches','FR-THM-01'),('current theme indicated','FR-THM-06'),
 ('desktop panel inside viewport','FR-THM-06'),('selecting each theme','FR-THM-03'),('Escape closes','FR-THM-06'),('keyboard opens panel','FR-THM-06'),('arrow key changes','FR-THM-06'),
 ('focus stays trapped','FR-THM-06'),('click outside closes','FR-THM-06'),('persists after reload','FR-THM-04'),('persists across in-page','FR-THM-04'),('404 page: theme persisted','FR-THM-04,FR-404-01'),
 ('choice made on 404','FR-THM-04'),('storage blocked','FR-THM-05'),('invalid stored value','FR-THM-05'),('rendered text contrast','NFR-A11Y-01,FR-THM-08'),('focus ring','NFR-A11Y-01,FR-THM-08'),
@@ -30,7 +32,7 @@ REQ=[('no console/page errors','NFR-CODE-01'),('no external requests','NFR-PRV-0
 ('theme panel opens','FR-THM-06'),('menu opens','FR-NAV-02'),('Esc closes menu','FR-NAV-02'),('menu link navigates','FR-NAV-02'),('nav ','FR-NAV-01'),
 ('hero: ','FR-CON-01'),('sections: ','FR-CON-02'),('types: ','FR-CON-02'),('nutrition: ','FR-CON-03'),('recipes: ','FR-CON-04'),('faq: ','FR-CON-05'),('claims: ','FR-CON-06'),
 ('images: ','FR-IMG-01'),('no portfolio content','FR-CON-07'),('skip link','FR-NAV-03'),
-('reduced motion','NFR-A11Y-03'),('no-JS','NFR-ROB-01')]
+('collection: ','FR-THM-09'),('browse: ','FR-THM-10'),('reduced motion','NFR-A11Y-03'),('no-JS','NFR-ROB-01')]
 def reqs_for(n):
     ids=[]
     for sub,r in REQ:
@@ -43,8 +45,8 @@ def chk(n,c,x=''):
     print(('PASS ' if c else 'FAIL ')+('['+','.join(ids)+'] ' if ids else '')+n+(' '+str(x) if (x!='' and not c) else ''))
     RESULTS.append({'name':n,'req':ids,'pass':bool(c)})
     if not c: fails.append(n)
-IDS=['aubergine-marigold','creative-pop','emerald-vermilion','cobalt-red','earth-amber','ink-teal','royal-blue','porcelain-lemon','forest-crimson','pink-lemon','orchid-orange','midnight-lime','fiery-sunshine','mint-red','moss-neon','graphite-sunshine','powder-peach','teal-lime','black-neon-lime']
-NAMES=['Aubergine & Marigold','Creative Pop','Emerald & Vermilion','Cobalt & Red','Earth & Amber','Ink & Teal','Royal Blue','Porcelain & Lemon','Forest & Crimson','Pink & Lemon','Orchid & Orange','Midnight & Lime','Fiery & Sunshine','Mint & Vivid Red','Moss & Neon Emerald','Graphite & Sunshine','Powder & Peach','Teal & Neon Lime','Black & Neon Lime']
+IDS=['aubergine-marigold','creative-pop','emerald-vermilion','cobalt-red','earth-amber','ink-teal','royal-blue','porcelain-lemon','forest-crimson','pink-lemon','orchid-orange','midnight-lime','fiery-sunshine','mint-red','moss-neon','graphite-sunshine','powder-peach','teal-lime','black-neon-lime','burgundy-cream','yellow-cobalt','sage-ivory','emerald-tangerine','cerulean-rose','teal-coral','black-gold','ivory-lime']
+NAMES=['Aubergine & Marigold','Creative Pop','Emerald & Vermilion','Cobalt & Red','Earth & Amber','Ink & Teal','Royal Blue','Porcelain & Lemon','Forest & Crimson','Pink & Lemon','Orchid & Orange','Midnight & Lime','Fiery & Sunshine','Mint & Vivid Red','Moss & Neon Emerald','Graphite & Sunshine','Powder & Peach','Teal & Neon Lime','Black & Neon Lime','Burgundy & Cream','Neon Yellow & Cobalt','Sage & Ivory','Emerald & Tangerine','Cerulean & Neon Rose','Teal & Coral','Black & Golden Yellow','Ivory & Neon Lime']
 widths=[320,360,375,390,414,430,768,1024,1280,1366,1440,1920]
 CONTRAST_JS="""()=>{
  const parse=c=>{const m=c.match(/rgba?\\(([^)]+)\\)/);if(!m)return null;const p=m[1].split(/[ ,\\/]+/).map(Number);return {r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1}};
@@ -72,11 +74,11 @@ with sync_playwright() as p:
     chk('no console/page errors',errs==[],errs); chk('no external requests',reqs==[],reqs)
     chk('first visit default theme is Ink & Teal',pg.evaluate("document.documentElement.dataset.theme")=='ink-teal' and pg.evaluate("window.__dcl")==['ink-teal','#031211'],pg.evaluate("window.__dcl"))
     dup=pg.evaluate("(()=>{const m={};document.querySelectorAll('[id]').forEach(e=>m[e.id]=(m[e.id]||0)+1);return Object.keys(m).filter(k=>m[k]>1)})()"); chk('no duplicate ids',dup==[],dup)
-    chk('PortfolioTheme exposes 19 themes in required order',pg.evaluate("PortfolioTheme.themes.map(t=>t.name)")==NAMES)
+    chk('PortfolioTheme exposes 27 themes in required order',pg.evaluate("PortfolioTheme.themes.map(t=>t.name)")==NAMES)
     # ---------- switcher UI ----------
     pg.click('#theme-btn'); pg.wait_for_timeout(150)
     chk('theme panel opens, aria-expanded true',pg.get_attribute('#theme-btn','aria-expanded')=='true' and pg.is_visible('#theme-panel'))
-    chk('19 options with names',pg.eval_on_selector_all('.theme-name','e=>e.map(x=>x.textContent)')==NAMES)
+    chk('27 options with names',pg.eval_on_selector_all('.theme-name','e=>e.map(x=>x.textContent)')==NAMES)
     chk('each option shows its palette swatches (3, or 2 for the two-colour Fiery & Sunshine palette)',pg.evaluate("PortfolioTheme.themes.every((t,i)=>document.querySelectorAll('.theme-opt')[i].querySelectorAll('.swatches i').length===t.colors.length&&t.colors.length>=2)"))
     chk('current theme indicated (checked radio)',pg.evaluate("document.querySelector('#theme-panel input:checked').value")=='ink-teal' and pg.evaluate("getComputedStyle(document.querySelector('.theme-opt:has(input:checked) .theme-check')).visibility")=='visible')
     panel_in=pg.evaluate("(()=>{const r=document.getElementById('theme-panel').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})()"); chk('desktop panel inside viewport',panel_in)
@@ -88,7 +90,7 @@ with sync_playwright() as p:
         sig=(r['body'],r['txt'],r['btn']); detail.append((tid,r['body'],r['btn']))
         if r['t']!=tid or r['ls']!=tid or sig in seen: ok=False
         seen.add(sig)
-    chk('selecting each theme updates page, stored value and meta theme-color instantly (19 distinct looks)',ok,detail)
+    chk('selecting each theme updates page, stored value and meta theme-color instantly (27 distinct looks)',ok,detail)
     pg.check('#theme-panel input[value="orchid-orange"]',force=True)
     pg.keyboard.press('Escape'); pg.wait_for_timeout(100); chk('Escape closes, focus returns to button',not pg.is_visible('#theme-panel') and pg.evaluate("document.activeElement.id")=='theme-btn')
     # keyboard-only operation
@@ -121,7 +123,7 @@ with sync_playwright() as p:
         # unique
         u={(x['t'],x['el']):x for x in bad}; 
         if u: allbad[tid]=list(u.values())[:6]
-    chk('rendered text contrast (4.5:1, 3:1 large) in all 19 themes incl. open picker',allbad=={},json.dumps(allbad)[:1500])
+    chk('rendered text contrast (4.5:1, 3:1 large) in all 27 themes incl. open picker',allbad=={},json.dumps(allbad)[:1500])
     # focus indicator + interactive states per theme
     fb=[]
     for tid in IDS:
@@ -171,9 +173,9 @@ with sync_playwright() as p:
         chk(f'mobile {w}x{h}: bottom sheet fits viewport, scrolls internally, no horizontal overflow',r['inside'] and r['scroll'] and r['sw'],r)
         pg.evaluate("document.querySelector('.theme-list').scrollTop=9999"); pg.wait_for_timeout(100)
         last=pg.evaluate("(()=>{const o=[...document.querySelectorAll('.theme-opt')].pop().getBoundingClientRect(),l=document.querySelector('.theme-list').getBoundingClientRect();return o.bottom<=l.bottom+1&&o.top>=l.top-1})()")
-        chk(f'mobile {w}: last option (Black & Neon Lime) reachable by scrolling',last)
+        chk(f'mobile {w}: last option (Ivory & Neon Lime) reachable by scrolling',last)
         pg.tap('#theme-panel input[value="midnight-lime"]') if False else pg.tap('.theme-opt:last-child'); pg.wait_for_timeout(100)
-        chk(f'mobile {w}: tapping an option applies theme',pg.evaluate("document.documentElement.dataset.theme")=='black-neon-lime')
+        chk(f'mobile {w}: tapping an option applies theme',pg.evaluate("document.documentElement.dataset.theme")=='ivory-lime')
         if (w,h)==(390,844): shot(pg,'sheet_390.png')
         pg.tap('#theme-close'); pg.wait_for_timeout(100); chk(f'mobile {w}: close button works',not pg.is_visible('#theme-panel'))
         pg.tap('#theme-btn'); pg.wait_for_timeout(100); pg.tap('.theme-backdrop',position={'x':20,'y':20}); pg.wait_for_timeout(100); chk(f'mobile {w}: tapping backdrop closes',not pg.is_visible('#theme-panel'))
@@ -247,6 +249,91 @@ with sync_playwright() as p:
         pass
     leftovers=[w for w in ('portfolio','developer','github','résumé','spring boot','sankho','netra','barnali','campusconnect') if w in low]
     chk('no portfolio content left on the page',leftovers==[],leftovers)
+    ctx.close()
+    # ---------- generated collection (1,152 themes) and the Browse picker ----------
+    ctx=b.new_context(viewport={'width':1280,'height':800}); pg=ctx.new_page(); cerrs=[]
+    pg.on('pageerror',lambda e: cerrs.append(str(e))); pg.goto('file://'+T+'/index.html'); pg.wait_for_timeout(500)
+    cdata=pg.evaluate("""(()=>{const PT=PortfolioTheme,C=PT.collection;const t0=performance.now();const all=C.all();const ms=performance.now()-t0;
+      const ids=new Set(all.map(t=>t.id)),names=new Set(all.map(t=>t.name)),tri=new Set(all.map(t=>t.bg+t.text+t.accent));
+      const pairs=[['--text','--bg',4.5],['--text','--surface',4.5],['--text','--surface-2',4.5],['--text-2','--surface-2',4.5],['--link','--surface-2',4.5],['--link','--bg',4.5],['--on-accent','--accent',4.5],['--focus','--bg',3],['--focus','--surface',3],['--line-strong','--surface',3],['--line-strong','--bg',3],['--on-band','--band',4.5],['--band-2','--band',4.5],['--band-line','--band',3],['--band-accent','--band',4.5],['--text','--highlight',4.5],['--text','--accent-soft',4.5]];
+      let failing=0,failedPairs=0; all.forEach(t=>{const d=PT.derive(t);let bad=false;pairs.forEach(([a,b,m])=>{if(PT.contrast(d[a],d[b])<m){bad=true;failedPairs++}});if(bad)failing++});
+      const dark=all.filter(t=>t.mode==='dark').length;
+      return {n:all.length,ids:ids.size,names:names.size,tri:tri.size,failing,failedPairs,dark,light:all.length-dark,ms:Math.round(ms),tokensLen:document.getElementById('theme-tokens').textContent.length,genEmpty:document.getElementById('theme-generated').textContent===''}})()""")
+    chk('collection: 1,152 generated themes with unique ids, names and colour triples',cdata['n']==1152 and cdata['ids']==1152 and cdata['names']==1152 and cdata['tri']==1152,cdata)
+    chk('collection: every generated theme meets all 17 contrast pairs (4.5:1 text, 3:1 UI)',cdata['failing']==0,cdata)
+    chk('collection: balanced 576 dark / 576 light',cdata['dark']==576 and cdata['light']==576,cdata)
+    chk('collection: built on demand (fast, nothing pre-injected into the page)',cdata['ms']<400 and cdata['genEmpty'] and cdata['tokensLen']<60000,cdata)
+    pg.evaluate("PortfolioTheme.set('g12-30')"); pg.wait_for_timeout(150)
+    one=pg.evaluate("(()=>{const t=document.getElementById('theme-generated').textContent;return [(t.match(/html\\[data-theme=/g)||[]).length,document.documentElement.dataset.theme,getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),PortfolioTheme.derive(PortfolioTheme.find('g12-30'))['--bg']]})()")
+    chk('collection: only the active generated theme is in the page, and its tokens apply',one[0]==1 and one[1]=='g12-30' and one[2].upper()==one[3].upper(),one)
+    pg.evaluate("PortfolioTheme.set('ink-teal')")
+    pg.click('#theme-btn'); pg.wait_for_timeout(120)
+    chk('browse: tabs show counts (Featured 27, Browse 1,152)','27' in pg.inner_text('#tab-featured') and '1,152' in pg.inner_text('#tab-browse'))
+    pg.focus('#tab-featured'); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(100)
+    chk('browse: arrow keys switch tabs and update aria-selected',pg.get_attribute('#tab-browse','aria-selected')=='true' and pg.get_attribute('#tab-featured','aria-selected')=='false' and pg.is_visible('#view-browse') and not pg.is_visible('#view-featured'))
+    pg.keyboard.press('ArrowLeft'); pg.wait_for_timeout(60); pg.click('#tab-browse'); pg.wait_for_timeout(150)
+    chk('browse: first page shows 48 of 1,152',pg.locator('#browse-list input').count()==48 and 'Showing 48 of 1,152' in pg.inner_text('#tf-count'),pg.inner_text('#tf-count'))
+    pg.click('#tf-more'); pg.wait_for_timeout(100)
+    chk('browse: Show more adds 48 more without losing the first page',pg.locator('#browse-list input').count()==96 and 'Showing 96 of 1,152' in pg.inner_text('#tf-count'))
+    pg.select_option('#tf-mode','light'); pg.wait_for_timeout(100)
+    chk('browse: light filter shows only light themes (576)',pg.evaluate("[...document.querySelectorAll('#browse-list .theme-opt')].every(l=>l.dataset.mode==='light')") and '576' in pg.inner_text('#tf-count'),pg.inner_text('#tf-count'))
+    pg.select_option('#tf-mode','dark'); pg.select_option('#tf-family','12'); pg.wait_for_timeout(100)
+    chk('browse: dark + Teal filter shows 24 dark Teal themes',pg.locator('#browse-list input').count()==24 and pg.evaluate("[...document.querySelectorAll('#browse-list .theme-name')].every(n=>n.textContent.startsWith('Teal '))") and '24 of 24' in pg.inner_text('#tf-count'),pg.inner_text('#tf-count'))
+    pg.select_option('#tf-mode',''); pg.select_option('#tf-family',''); pg.fill('#tf-q','cobalt ink'); pg.wait_for_timeout(100)
+    chk('browse: search narrows results (cobalt ink -> 4 themes)',pg.locator('#browse-list input').count()==4 and 'Showing 4 of 4' in pg.inner_text('#tf-count'),pg.inner_text('#tf-count'))
+    pg.fill('#tf-q','zzzz'); pg.wait_for_timeout(100)
+    chk('browse: empty state tells the user and shows no options',pg.locator('#browse-list input').count()==0 and 'No themes match' in pg.inner_text('#tf-count'))
+    pg.fill('#tf-q','cobalt ink'); pg.wait_for_timeout(100)
+    pg.check('#browse-list input[value^="g16-"]',force=True) if False else pg.locator('#browse-list .theme-opt').first.click(); pg.wait_for_timeout(150)
+    gid=pg.evaluate("PortfolioTheme.get()"); gt=pg.evaluate("PortfolioTheme.find(PortfolioTheme.get())")
+    chk('browse: choosing a generated theme applies it instantly (attribute, tokens, button label)',gid.startswith('g') and pg.evaluate("document.documentElement.dataset.theme")==gid and pg.inner_text('#theme-current').startswith('Current: Cobalt Ink') and 'Cobalt Ink' in (pg.get_attribute('#theme-btn','aria-label') or ''),(gid,pg.inner_text('#theme-current')))
+    chk('browse: page colours really changed to the generated theme',pg.evaluate("getComputedStyle(document.body).backgroundColor")!='rgb(3, 18, 17)' and pg.evaluate("PortfolioTheme.derive(PortfolioTheme.find(PortfolioTheme.get()))['--bg']").lower()==pg.evaluate("(()=>{const c=getComputedStyle(document.body).backgroundColor.match(/\\d+/g).map(Number);return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')})()").lower())
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(60)
+    pg.reload(); pg.wait_for_timeout(500)
+    chk('browse: generated theme persists after reload (applied before first paint)',pg.evaluate("document.documentElement.dataset.theme")==gid)
+    pg.click('#theme-btn'); pg.wait_for_timeout(150)
+    chk('browse: reopening on a generated theme opens Browse with it checked',pg.is_visible('#view-browse') and pg.evaluate("document.activeElement.type")=='radio' and pg.evaluate("document.activeElement.value")==gid,(pg.evaluate("document.activeElement.value")))
+    pg.keyboard.press('Escape'); pg.goto('file://'+T+'/404.html'); pg.wait_for_timeout(400)
+    chk('browse: generated theme persists on the 404 page',pg.evaluate("document.documentElement.dataset.theme")==gid and pg.is_visible('#theme-btn'))
+    pg.goto('file://'+T+'/index.html'); pg.wait_for_timeout(300); pg.click('#theme-btn'); pg.click('#tab-browse'); pg.wait_for_timeout(100)
+    before=pg.evaluate("PortfolioTheme.get()"); pg.click('#tf-random'); pg.wait_for_timeout(150); after=pg.evaluate("PortfolioTheme.get()")
+    chk('browse: Random picks a valid generated theme and announces it',after.startswith('g') and pg.evaluate("!!PortfolioTheme.collection.byId(PortfolioTheme.get())") and pg.evaluate("document.querySelector('#theme-current strong').textContent")==pg.evaluate("PortfolioTheme.find(PortfolioTheme.get()).name"))
+    pg.fill('#tf-q','amber'); pg.focus('#tf-q'); pg.keyboard.press('Escape'); pg.wait_for_timeout(80)
+    chk('browse: first Escape clears the search, second closes the picker',pg.input_value('#tf-q')=='' and pg.is_visible('#theme-panel'))
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(80); chk('browse: second Escape closes and returns focus to the button',not pg.is_visible('#theme-panel') and pg.evaluate("document.activeElement.id")=='theme-btn')
+    pg.click('#theme-btn'); pg.click('#tab-browse'); pg.wait_for_timeout(100); pg.focus('#theme-close'); pg.keyboard.press('Shift+Tab'); pg.wait_for_timeout(60)
+    chk('browse: focus stays trapped inside the picker (Shift+Tab from the first control wraps)',pg.evaluate("document.getElementById('theme-panel').contains(document.activeElement)"))
+    for _ in range(14): pg.keyboard.press('Tab')
+    chk('browse: Tab cycles within the picker on the Browse view',pg.evaluate("document.getElementById('theme-panel').contains(document.activeElement)"))
+    pg.keyboard.press('Escape')
+    pg.evaluate("localStorage.setItem('portfolio-theme','g99-99')"); pg.reload(); pg.wait_for_timeout(300)
+    chk('browse: an invalid generated id falls back to Ink & Teal',pg.evaluate("document.documentElement.dataset.theme")=='ink-teal')
+    chk('browse: no page errors during any of the above',cerrs==[],cerrs)
+    ctx.close()
+    # mobile Browse sheet
+    for w,h in [(320,568),(375,667),(390,844),(667,375)]:
+        ctx=b.new_context(viewport={'width':w,'height':h},has_touch=True,is_mobile=True); pg=ctx.new_page(); pg.goto('file://'+T+'/index.html'); pg.wait_for_timeout(500)
+        pg.tap('#theme-btn'); pg.wait_for_timeout(150); pg.tap('#tab-browse'); pg.wait_for_timeout(150)
+        r=pg.evaluate("(()=>{const p=document.getElementById('theme-panel').getBoundingClientRect(),l=document.getElementById('browse-list');const f=[...document.querySelectorAll('.theme-filters input, .theme-filters select, .theme-filters button')].map(e=>e.getBoundingClientRect());return {inside:p.top>=0&&p.bottom<=innerHeight+1&&p.left>=0&&p.right<=innerWidth+1,list:Math.round(l.getBoundingClientRect().height),scrolls:l.scrollHeight>l.clientHeight,filtersInside:f.every(x=>x.left>=0&&x.right<=innerWidth+1),ox:document.documentElement.scrollWidth>document.documentElement.clientWidth,tall:f.every(x=>x.height>=40)}})()")
+        chk(f'browse: mobile {w}x{h} sheet fits, list scrolls, filters usable (>=40px) and inside the screen',r['inside'] and r['scrolls'] and r['filtersInside'] and not r['ox'] and r['tall'] and r['list']>=70,r)
+        pg.tap('#browse-list .theme-opt:nth-of-type(3)'); pg.wait_for_timeout(120)
+        chk(f'browse: mobile {w}x{h} tapping a generated theme applies it',pg.evaluate("PortfolioTheme.get()").startswith('g'))
+        ctx.close()
+    # rendered contrast audit on generated themes (sample of 96, or all with --full-collection)
+    ctx=b.new_context(viewport={'width':1280,'height':800}); pg=ctx.new_page(); pg.goto('file://'+T+'/index.html'); pg.wait_for_timeout(400)
+    step=1 if FULL else 12; audited=0; gbad={}
+    for i in range(0,1152,step):
+        gid2=pg.evaluate(f"PortfolioTheme.collection.all()[{i}].id"); pg.evaluate(f"PortfolioTheme.set('{gid2}')"); pg.wait_for_timeout(170)
+        bad=pg.evaluate(CONTRAST_JS); audited+=1
+        if bad: gbad[gid2]=bad[:3]
+    chk(f'collection: rendered text contrast ({"all 1,152" if FULL else "96-theme sample"}; {audited} themes audited)',gbad=={},json.dumps(gbad)[:900])
+    ov=[]
+    for gid3 in ('g00-00','g08-25','g16-43','g22-28'):
+        pg.evaluate(f"PortfolioTheme.set('{gid3}')")
+        for w in (320,390,768,1440,1920):
+            pg.set_viewport_size({'width':w,'height':900}); pg.wait_for_timeout(80)
+            if pg.evaluate("document.documentElement.scrollWidth>document.documentElement.clientWidth"): ov.append((gid3,w))
+    chk('collection: no horizontal overflow in four generated themes at 320-1920 px',ov==[],ov)
     ctx.close()
     # ---------- reduced motion / no-JS ----------
     ctx=b.new_context(viewport={'width':1280,'height':800},reduced_motion='reduce'); pg=ctx.new_page(); pg.goto('file://'+SRC+'/index.html'); pg.wait_for_timeout(300)

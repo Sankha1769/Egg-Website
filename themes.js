@@ -6,7 +6,9 @@
  * colours (guaranteeing readable contrast), (3) injects one <style> block with all themes as CSS
  * custom properties, and (4) sets <html data-theme="...">.
  *
- * To add a theme: add one entry to THEMES. Nothing else needs to change.
+ * To add a curated theme: add one entry to THEMES. Nothing else needs to change.
+ * A generated COLLECTION of 1,152 further themes (24 colour families x 12 background tones x 4 accent schemes)
+ * is built on demand from compact recipes (see "Collection" below); it is never pre-injected into the page.
  * Seed fields: bg, text, accent are required. Optional: surface, link, highlight.
  * `colors` are the printed palette swatches shown in the picker (two or three, as in the source palette).
  */
@@ -35,7 +37,15 @@
     { id: 'graphite-sunshine',  name: 'Graphite & Sunshine',  mode: 'dark',  colors: ['#1C1D20', '#F2F4F1', '#FFC928'], bg: '#1C1D20', text: '#F2F4F1', accent: '#FFC928' },
     { id: 'powder-peach',       name: 'Powder & Peach',       mode: 'light', colors: ['#8DB9F0', '#E9E8F8', '#F5B69E'], bg: '#E9E8F8', text: '#1B2748', accent: '#F5B69E', surface: '#CFDCF5', link: '#8DB9F0', highlight: '#8DB9F0' },
     { id: 'teal-lime',          name: 'Teal & Neon Lime',     mode: 'dark',  colors: ['#0B3048', '#F2F0E9', '#B9F12F'], bg: '#0B3048', text: '#F2F0E9', accent: '#B9F12F' },
-    { id: 'black-neon-lime',    name: 'Black & Neon Lime',    mode: 'dark',  colors: ['#050606', '#F5F3EF', '#C8FF00'], bg: '#050606', text: '#F5F3EF', accent: '#C8FF00' }
+    { id: 'black-neon-lime',    name: 'Black & Neon Lime',    mode: 'dark',  colors: ['#050606', '#F5F3EF', '#C8FF00'], bg: '#050606', text: '#F5F3EF', accent: '#C8FF00' },
+    { id: 'burgundy-cream',     name: 'Burgundy & Cream',     mode: 'dark',  colors: ['#790B13', '#FFF0DC'],            bg: '#790B13', text: '#FFF0DC', accent: '#FFF0DC' },
+    { id: 'yellow-cobalt',      name: 'Neon Yellow & Cobalt', mode: 'light', colors: ['#F5FF00', '#0864E8'],            bg: '#F5FF00', text: '#0757C9', accent: '#0864E8' },
+    { id: 'sage-ivory',         name: 'Sage & Ivory',         mode: 'light', colors: ['#E5E8CE', '#789575'],            bg: '#E5E8CE', text: '#22382A', accent: '#789575', highlight: '#789575' },
+    { id: 'emerald-tangerine',  name: 'Emerald & Tangerine',  mode: 'dark',  colors: ['#0F5C45', '#FFFFFF', '#F28C28'], bg: '#0F5C45', text: '#FFFFFF', accent: '#F28C28' },
+    { id: 'cerulean-rose',      name: 'Cerulean & Neon Rose', mode: 'dark',  colors: ['#0A0A0A', '#007BA7', '#FF2D95'], bg: '#0A0A0A', text: '#F4F4F4', accent: '#FF2D95', surface: '#0B1E27', link: '#007BA7', highlight: '#007BA7' },
+    { id: 'teal-coral',         name: 'Teal & Coral',         mode: 'light', colors: ['#F3EEE8', '#17645F', '#FF6845'], bg: '#F3EEE8', text: '#17645F', accent: '#FF6845' },
+    { id: 'black-gold',         name: 'Black & Golden Yellow', mode: 'dark', colors: ['#08090B', '#F5F3EF', '#FFC900'], bg: '#08090B', text: '#F5F3EF', accent: '#FFC900' },
+    { id: 'ivory-lime',         name: 'Ivory & Neon Lime',    mode: 'light', colors: ['#FAF8F3', '#08090B', '#CDF22B'], bg: '#FAF8F3', text: '#08090B', accent: '#CDF22B', highlight: '#CDF22B' }
   ];
 
   /* ---------- colour helpers ---------- */
@@ -96,18 +106,89 @@
     return tokens;
   }
 
-  function css() {
-    return THEMES.map(function (t) {
-      var d = derive(t), body = Object.keys(d).map(function (k) { return k + ':' + d[k]; }).join(';');
-      return 'html[data-theme="' + t.id + '"]{' + body + '}';
-    }).join('\n');
-  }
 
-  function find(id) { for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) return THEMES[i]; return null; }
+  /* ---------- Collection: 1,152 generated themes ----------
+     Each theme is a pure function of (colour family, background tone, accent scheme), so ids are stable
+     ("g<family>-<style>", for example g12-30) and nothing needs to be stored or shipped per theme.
+     The recipes only choose seed colours; every token is still produced by derive() above, which enforces
+     the contrast thresholds. Themes are created lazily and cached. */
+  var HUES = [['Scarlet', 0], ['Vermilion', 15], ['Tangerine', 30], ['Amber', 45], ['Citrine', 60], ['Chartreuse', 75], ['Fern', 90], ['Moss', 105],
+              ['Emerald', 120], ['Jade', 135], ['Mint', 150], ['Seafoam', 165], ['Teal', 180], ['Lagoon', 195], ['Cerulean', 210], ['Azure', 225],
+              ['Cobalt', 240], ['Indigo', 255], ['Violet', 270], ['Orchid', 285], ['Magenta', 300], ['Fuchsia', 315], ['Rose', 330], ['Raspberry', 345]];
+  // background tone: [name, mode, saturation %, lightness %]
+  var TONES = [['Ink', 'dark', 45, 7], ['Midnight', 'dark', 55, 11], ['Slate', 'dark', 22, 13], ['Graphite', 'dark', 8, 15], ['Deep', 'dark', 48, 18], ['Abyss', 'dark', 60, 5],
+               ['Paper', 'light', 30, 97], ['Linen', 'light', 36, 93], ['Mist', 'light', 20, 91], ['Chalk', 'light', 7, 98], ['Tint', 'light', 48, 89], ['Pastel', 'light', 58, 85]];
+  // accent scheme: [name, hue offset, dark-mode saturation/lightness, light-mode saturation/lightness]
+  var SCHEMES = [['Tonal', 0, 85, 62, 78, 40], ['Contrast', 180, 85, 62, 80, 42], ['Harmony', 30, 82, 64, 76, 40], ['Triad', 120, 78, 62, 72, 38]];
+
+  function hsl(h, s, l) {
+    h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
+    var a = s * Math.min(l, 1 - l);
+    function f(n) { var k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, Math.min(9 - k, 1))); }
+    return hex([f(0) * 255, f(8) * 255, f(4) * 255]);
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  var STYLES = TONES.length * SCHEMES.length;   // styles per colour family
+  var generated = {}, allList = null;
+
+  function make(h, st) {
+    var id = 'g' + pad(h) + '-' + pad(st);
+    if (generated[id]) return generated[id];
+    var tone = TONES[Math.floor(st / SCHEMES.length)], sch = SCHEMES[st % SCHEMES.length], deg = HUES[h][1], dark = tone[1] === 'dark';
+    var bg = hsl(deg, tone[2], tone[3]);
+    var text = dark ? hsl(deg, 18, 94) : hsl(deg, 42, 12);
+    var accent = hsl(deg + sch[1], dark ? sch[2] : sch[4], dark ? sch[3] : sch[5]);
+    return (generated[id] = {
+      id: id, name: HUES[h][0] + ' ' + tone[0] + ' ' + sch[0], mode: tone[1], generated: true,
+      family: HUES[h][0], familyIndex: h, tone: tone[0], scheme: sch[0],
+      colors: [bg, text, accent], bg: bg, text: text, accent: accent
+    });
+  }
+  function all() {
+    if (allList) return allList;
+    allList = [];
+    for (var h = 0; h < HUES.length; h++) for (var s = 0; s < STYLES; s++) allList.push(make(h, s));
+    return allList;
+  }
+  function byId(id) {
+    var m = /^g(\d\d)-(\d\d)$/.exec(id || '');
+    if (!m) return null;
+    var h = parseInt(m[1], 10), st = parseInt(m[2], 10);
+    return h < HUES.length && st < STYLES ? make(h, st) : null;
+  }
+  var collection = {
+    count: HUES.length * STYLES,
+    families: HUES.map(function (h) { return h[0]; }),
+    all: all,
+    byId: byId,
+    /* o = { q: 'text', mode: 'light'|'dark'|'', family: index or '' } */
+    filter: function (o) {
+      o = o || {};
+      var words = String(o.q || '').toLowerCase().split(/\s+/).filter(Boolean);
+      var fam = (o.family === undefined || o.family === '' || o.family === null) ? -1 : Number(o.family);
+      return all().filter(function (t) {
+        if (o.mode && t.mode !== o.mode) return false;
+        if (fam >= 0 && t.familyIndex !== fam) return false;
+        var n = t.name.toLowerCase();
+        return words.every(function (w) { return n.indexOf(w) > -1; });
+      });
+    }
+  };
+
+  function css1(t) {
+    var d = derive(t), body = Object.keys(d).map(function (k) { return k + ':' + d[k]; }).join(';');
+    return 'html[data-theme="' + t.id + '"]{' + body + '}';
+  }
+  function css() { return THEMES.map(css1).join('\n'); }
+
+  function find(id) { for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) return THEMES[i]; return byId(id); }
   function read() { try { return window.localStorage.getItem(STORAGE_KEY); } catch (e) { return null; } }
   function write(id) { try { window.localStorage.setItem(STORAGE_KEY, id); } catch (e) { /* storage unavailable: the choice just won't persist */ } }
 
   document.documentElement.classList.add('js');   // enables JS-only layout (mobile menu, theme picker)
+  var genStyle = document.createElement('style');
+  genStyle.id = 'theme-generated';
+  document.head.appendChild(genStyle);
   var current = (find(read()) || find(DEFAULT_ID)).id;
   var listeners = [];
 
@@ -116,6 +197,7 @@
     current = t.id;
     var root = document.documentElement;
     root.classList.add('no-tx');                       // a theme change must be instant: suppress colour transitions for a moment
+    genStyle.textContent = t.generated ? css1(t) : '';   // only the active generated theme is ever in the page
     root.setAttribute('data-theme', t.id);
     setTimeout(function () { root.classList.remove('no-tx'); }, 120);
     var meta = document.querySelector('meta[name="theme-color"]');
@@ -129,7 +211,9 @@
   apply(current);
 
   window.PortfolioTheme = {
-    themes: THEMES,
+    themes: THEMES,                 // the curated set, in display order
+    collection: collection,         // the generated set (lazy)
+    find: find,
     defaultId: DEFAULT_ID,
     get: function () { return current; },
     set: function (id) {
